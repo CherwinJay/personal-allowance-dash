@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Allowance Tracker</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0d0d0f; color: #e8e4dc; font-family: 'DM Mono', 'Courier New', monospace; min-height: 100vh; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #1a1a1e; }
+    ::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+    .fade-in { animation: fadeUp 0.5s ease forwards; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    .tab-btn { background: none; border: 1px solid #2a2a30; color: #888; padding: 6px 16px; cursor: pointer; font-family: inherit; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; transition: all 0.2s; }
+    .tab-btn.active { background: #e8e4dc; color: #0d0d0f; border-color: #e8e4dc; }
+    .tab-btn:hover:not(.active) { border-color: #555; color: #ccc; }
+    .exp-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #1e1e22; transition: background 0.15s; }
+    .exp-row:last-child { border-bottom: none; }
+    .exp-row:hover { background: #16161a; }
+    .del-btn { background: none; border: none; color: #444; cursor: pointer; font-size: 18px; padding: 2px 6px; border-radius: 4px; transition: color 0.15s; line-height: 1; }
+    .del-btn:hover { color: #ef4444; }
+    .input-field { background: #16161a; border: 1px solid #2a2a30; color: #e8e4dc; padding: 8px 12px; font-family: inherit; font-size: 13px; border-radius: 4px; width: 100%; outline: none; transition: border-color 0.2s; }
+    .input-field:focus { border-color: #e8e4dc; }
+    .input-field::placeholder { color: #444; }
+    .select-field { background: #16161a; border: 1px solid #2a2a30; color: #e8e4dc; padding: 8px 10px; font-family: inherit; font-size: 12px; border-radius: 4px; outline: none; cursor: pointer; }
+    .primary-btn { background: #e8e4dc; color: #0d0d0f; border: none; padding: 10px 20px; font-family: inherit; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; border-radius: 4px; transition: opacity 0.2s; }
+    .primary-btn:hover { opacity: 0.85; }
+    .ghost-btn { background: none; color: #888; border: 1px solid #2a2a30; padding: 10px 20px; font-family: inherit; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; border-radius: 4px; transition: all 0.2s; }
+    .ghost-btn:hover { border-color: #555; color: #ccc; }
+    .stat-card { background: #131316; border: 1px solid #1e1e22; border-radius: 8px; padding: 16px 20px; }
+    .progress-bar { height: 6px; background: #1e1e22; border-radius: 3px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 3px; transition: width 0.6s cubic-bezier(.4,0,.2,1); }
+    .add-btn { position: fixed; bottom: 28px; right: 28px; width: 52px; height: 52px; border-radius: 50%; background: #e8e4dc; color: #0d0d0f; border: none; font-size: 26px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 24px rgba(0,0,0,0.5); transition: transform 0.2s; z-index: 100; line-height: 1; }
+    .add-btn:hover { transform: scale(1.08); }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; align-items: flex-end; justify-content: center; z-index: 200; backdrop-filter: blur(4px); }
+    .modal { background: #131316; border: 1px solid #2a2a30; border-radius: 14px 14px 0 0; padding: 28px 24px; width: 100%; max-width: 480px; animation: slideUp 0.3s ease; }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .label { font-size: 10px; color: #555; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 8px; }
+    .wrapper { max-width: 480px; margin: 0 auto; padding: 20px 24px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    const CATEGORIES = ["🍜 Food","🚌 Transport","🛍️ Shopping","🎮 Entertainment","💊 Health","📦 Misc"];
+    const CAT_COLORS = {
+      "🍜 Food": "#f59e0b", "🚌 Transport": "#3b82f6", "🛍️ Shopping": "#ec4899",
+      "🎮 Entertainment": "#8b5cf6", "💊 Health": "#10b981", "📦 Misc": "#6b7280",
+    };
+
+    const now = new Date();
+    const CK = `${now.getFullYear()}-${now.getMonth()}`;
+    const PK = (() => { const d = new Date(now.getFullYear(), now.getMonth()-1, 1); return `${d.getFullYear()}-${d.getMonth()}`; })();
+
+    function monthLabel(key) {
+      const [y, m] = key.split("-").map(Number);
+      return `${MONTHS[m]} ${y}`;
+    }
+
+    function loadData() {
+      try { return JSON.parse(localStorage.getItem("allowance_v2") || "{}"); }
+      catch { return {}; }
+    }
+
+    function App() {
+      const [data, setData] = useState(loadData);
+      const [view, setView] = useState("current");
+      const [showForm, setShowForm] = useState(false);
+      const [editBudget, setEditBudget] = useState(false);
+      const [budgetVal, setBudgetVal] = useState("");
+      const [exp, setExp] = useState({ label: "", amount: "", category: CATEGORIES[0] });
+
+      // Ensure both months exist
+      useEffect(() => {
+        setData(d => {
+          const nd = { ...d };
+          if (!nd[CK]) nd[CK] = { budget: 0, expenses: [] };
+          if (!nd[PK]) nd[PK] = { budget: 0, expenses: [] };
+          return nd;
+        });
+      }, []);
+
+      useEffect(() => { localStorage.setItem("allowance_v2", JSON.stringify(data)); }, [data]);
+
+      const month = data[CK] || { budget: 0, expenses: [] };
+      const prev  = data[PK] || { budget: 0, expenses: [] };
+      const spent = month.expenses.reduce((s, e) => s + e.amount, 0);
+      const remaining = month.budget - spent;
+      const pct = month.budget > 0 ? Math.min((spent / month.budget) * 100, 100) : 0;
+      const prevSpent = prev.expenses.reduce((s, e) => s + e.amount, 0);
+
+      function catTotal(expenses, cat) {
+        return expenses.filter(e => e.category === cat).reduce((s, e) => s + e.amount, 0);
+      }
+
+      function saveBudget() {
+        const v = parseFloat(budgetVal);
+        if (isNaN(v) || v < 0) return;
+        setData(d => ({ ...d, [CK]: { ...d[CK], budget: v } }));
+        setEditBudget(false); setBudgetVal("");
+      }
+
+      function addExpense() {
+        const amt = parseFloat(exp.amount);
+        if (!exp.label.trim() || isNaN(amt) || amt <= 0) return;
+        const entry = { id: Date.now(), label: exp.label.trim(), amount: amt, category: exp.category,
+          date: new Date().toLocaleDateString("en-SG", { day:"2-digit", month:"short" }) };
+        setData(d => ({ ...d, [CK]: { ...d[CK], expenses: [...d[CK].expenses, entry] } }));
+        setExp({ label: "", amount: "", category: CATEGORIES[0] });
+        setShowForm(false);
+      }
+
+      function deleteExp(id) {
+        setData(d => ({ ...d, [CK]: { ...d[CK], expenses: d[CK].expenses.filter(e => e.id !== id) } }));
+      }
+
+      const barColor = pct >= 100 ? "#ef4444" : pct >= 80 ? "#f59e0b" : "#10b981";
+      const remColor = remaining < 0 ? "#ef4444" : remaining < month.budget * 0.2 ? "#f59e0b" : "#10b981";
+
+      return (
+        <>
+          {/* Header */}
+          <div style={{ borderBottom: "1px solid #1e1e22", padding: "20px 24px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div>
+              <div style={{ fontFamily: "'Syne', sans-serif", fontSize: "20px", fontWeight: 800, letterSpacing: "-0.02em" }}>ALLOWANCE</div>
+              <div style={{ fontSize: "10px", color: "#555", letterSpacing: "0.15em", marginTop: "2px" }}>EXPENSE TRACKER</div>
+            </div>
+            <div style={{ display: "flex", gap: "6px" }}>
+              <button className={`tab-btn${view==="current"?" active":""}`} onClick={() => setView("current")}>Current</button>
+              <button className={`tab-btn${view==="history"?" active":""}`} onClick={() => setView("history")}>Last Month</button>
+            </div>
+          </div>
+
+          {view === "current" ? (
+            <div className="wrapper fade-in">
+              <div className="label" style={{ marginBottom: "20px" }}>{monthLabel(CK)}</div>
+
+              {/* Budget + Remaining */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "16px" }}>
+                <div className="stat-card">
+                  <div className="label">Budget</div>
+                  {editBudget ? (
+                    <div style={{ display: "flex", gap: "6px" }}>
+                      <input className="input-field" style={{ padding: "4px 8px", fontSize: "14px" }} type="number" min="0"
+                        value={budgetVal} onChange={e => setBudgetVal(e.target.value)}
+                        onKeyDown={e => e.key === "Enter" && saveBudget()} placeholder="0" autoFocus />
+                      <button className="primary-btn" style={{ padding: "5px 10px", fontSize: "11px" }} onClick={saveBudget}>✓</button>
+                    </div>
+                  ) : (
+                    <div style={{ display: "flex", alignItems: "baseline", gap: "6px" }}>
+                      <span style={{ fontFamily: "'Syne',sans-serif", fontSize: "24px", fontWeight: 700 }}>${month.budget.toFixed(0)}</span>
+                      <button onClick={() => { setEditBudget(true); setBudgetVal(String(month.budget)); }}
+                        style={{ background: "none", border: "none", color: "#555", cursor: "pointer", fontSize: "13px" }}>✎</button>
+                    </div>
+                  )}
+                </div>
+                <div className="stat-card" style={{ borderColor: remaining < 0 ? "#7f1d1d" : "#1e1e22" }}>
+                  <div className="label">Remaining</div>
+                  <div style={{ fontFamily: "'Syne',sans-serif", fontSize: "24px", fontWeight: 700, color: remColor }}>
+                    {remaining < 0 ? "-" : ""}${Math.abs(remaining).toFixed(0)}
+                    {remaining < 0 && <span style={{ fontSize: "12px", fontFamily: "inherit", fontWeight: 400 }}> over</span>}
+                  </div>
+                </div>
+              </div>
+
+              {/* Progress */}
+              <div style={{ marginBottom: "20px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "10px", color: "#555", marginBottom: "6px" }}>
+                  <span>SPENT: ${spent.toFixed(2)}</span>
+                  <span>{pct.toFixed(0)}%</span>
+                </div>
+                <div className="progress-bar">
+                  <div className="bar-fill" style={{ width: `${pct}%`, background: barColor }} />
+                </div>
+              </div>
+
+              {/* Category bars */}
+              {month.expenses.length > 0 && (
+                <div style={{ marginBottom: "20px" }}>
+                  <div className="label">By Category</div>
+                  {CATEGORIES.filter(c => catTotal(month.expenses, c) > 0).map(c => (
+                    <div key={c} style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "6px" }}>
+                      <div style={{ width: "90px", fontSize: "11px", color: "#888", whiteSpace: "nowrap" }}>{c}</div>
+                      <div style={{ flex: 1, height: "4px", background: "#1e1e22", borderRadius: "2px", overflow: "hidden" }}>
+                        <div style={{ height: "100%", width: `${spent > 0 ? (catTotal(month.expenses,c)/spent)*100 : 0}%`, background: CAT_COLORS[c], borderRadius: "2px", transition: "width 0.5s ease" }} />
+                      </div>
+                      <div style={{ fontSize: "11px", color: "#aaa", width: "56px", textAlign: "right" }}>${catTotal(month.expenses,c).toFixed(2)}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Transactions */}
+              <div className="label">Transactions ({month.expenses.length})</div>
+              <div style={{ border: "1px solid #1e1e22", borderRadius: "8px", overflow: "hidden", marginBottom: "90px" }}>
+                {month.expenses.length === 0
+                  ? <div style={{ padding: "32px", textAlign: "center", color: "#444", fontSize: "12px" }}>No expenses yet — tap + to add one.</div>
+                  : [...month.expenses].reverse().map(e => (
+                    <div className="exp-row" key={e.id}>
+                      <div style={{ fontSize: "20px", width: "26px", flexShrink: 0 }}>{e.category.split(" ")[0]}</div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: "13px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e.label}</div>
+                        <div style={{ fontSize: "10px", color: "#555", marginTop: "2px" }}>{e.date} · {e.category.split(" ").slice(1).join(" ")}</div>
+                      </div>
+                      <div style={{ fontSize: "14px", fontWeight: 500, flexShrink: 0, marginRight: "4px" }}>${e.amount.toFixed(2)}</div>
+                      <button className="del-btn" onClick={() => deleteExp(e.id)}>×</button>
+                    </div>
+                  ))
+                }
+              </div>
+            </div>
+          ) : (
+            /* Last month */
+            <div className="wrapper fade-in">
+              <div className="label" style={{ marginBottom: "20px" }}>{monthLabel(PK)} — Summary</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "10px", marginBottom: "20px" }}>
+                {[
+                  { label: "Budget", val: `$${prev.budget.toFixed(0)}`, color: "#e8e4dc" },
+                  { label: "Spent",  val: `$${prevSpent.toFixed(2)}`,   color: "#e8e4dc" },
+                  { label: "Saved",  val: `$${(prev.budget - prevSpent).toFixed(2)}`, color: prev.budget - prevSpent < 0 ? "#ef4444" : "#10b981" },
+                ].map(s => (
+                  <div className="stat-card" key={s.label}>
+                    <div className="label">{s.label}</div>
+                    <div style={{ fontFamily: "'Syne',sans-serif", fontSize: "16px", fontWeight: 700, color: s.color }}>{s.val}</div>
+                  </div>
+                ))}
+              </div>
+
+              {prev.expenses.length > 0 ? (
+                <>
+                  <div className="label">By Category</div>
+                  <div style={{ marginBottom: "20px" }}>
+                    {CATEGORIES.filter(c => catTotal(prev.expenses, c) > 0).map(c => (
+                      <div key={c} style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "6px" }}>
+                        <div style={{ width: "90px", fontSize: "11px", color: "#888" }}>{c}</div>
+                        <div style={{ flex: 1, height: "4px", background: "#1e1e22", borderRadius: "2px", overflow: "hidden" }}>
+                          <div style={{ height: "100%", width: `${prevSpent > 0 ? (catTotal(prev.expenses,c)/prevSpent)*100 : 0}%`, background: CAT_COLORS[c], borderRadius: "2px" }} />
+                        </div>
+                        <div style={{ fontSize: "11px", color: "#aaa", width: "56px", textAlign: "right" }}>${catTotal(prev.expenses,c).toFixed(2)}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="label">All Transactions</div>
+                  <div style={{ border: "1px solid #1e1e22", borderRadius: "8px", overflow: "hidden", marginBottom: "40px" }}>
+                    {[...prev.expenses].reverse().map(e => (
+                      <div className="exp-row" key={e.id}>
+                        <div style={{ fontSize: "20px", width: "26px" }}>{e.category.split(" ")[0]}</div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: "13px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{e.label}</div>
+                          <div style={{ fontSize: "10px", color: "#555", marginTop: "2px" }}>{e.date} · {e.category.split(" ").slice(1).join(" ")}</div>
+                        </div>
+                        <div style={{ fontSize: "14px", color: "#aaa" }}>${e.amount.toFixed(2)}</div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div style={{ padding: "40px", textAlign: "center", color: "#444", fontSize: "12px" }}>No data recorded for last month.</div>
+              )}
+            </div>
+          )}
+
+          {/* FAB */}
+          {view === "current" && (
+            <button className="add-btn" onClick={() => setShowForm(true)}>+</button>
+          )}
+
+          {/* Modal */}
+          {showForm && (
+            <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowForm(false)}>
+              <div className="modal">
+                <div style={{ fontFamily: "'Syne',sans-serif", fontSize: "17px", fontWeight: 800, marginBottom: "20px" }}>Add Expense</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  <input className="input-field" placeholder="What did you spend on?" value={exp.label}
+                    onChange={e => setExp(n => ({ ...n, label: e.target.value }))} autoFocus />
+                  <div style={{ display: "flex", gap: "10px" }}>
+                    <input className="input-field" placeholder="Amount (SGD)" type="number" min="0" step="0.01"
+                      value={exp.amount} onChange={e => setExp(n => ({ ...n, amount: e.target.value }))}
+                      onKeyDown={e => e.key === "Enter" && addExpense()} />
+                    <select className="select-field" value={exp.category}
+                      onChange={e => setExp(n => ({ ...n, category: e.target.value }))}>
+                      {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                  <div style={{ display: "flex", gap: "8px", marginTop: "4px" }}>
+                    <button className="ghost-btn" style={{ flex: 1 }} onClick={() => setShowForm(false)}>Cancel</button>
+                    <button className="primary-btn" style={{ flex: 2 }} onClick={addExpense}>Add Expense</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
